@@ -52,14 +52,37 @@ return {
 				vim.fn.setqflist({
 					{ filename = vim.fn.expand("%:p"), lnum = vim.fn.line("."), text = vim.fn.getline(".") }
 				}, "a")
+				pcall(vim.cmd, "Trouble refresh")
 			end,
+			mode = "n",
 			desc = "Add line to quickfix"
+		},
+		{
+			"<leader>qa",
+			function()
+				local bufnr = vim.api.nvim_get_current_buf()
+				local first = vim.fn.line("'<")
+				local last = vim.fn.line("'>")
+				local filename = vim.api.nvim_buf_get_name(bufnr)
+				local lines = vim.api.nvim_buf_get_lines(bufnr, first - 1, last, false)
+				local items = {}
+				for offset, line in ipairs(lines) do
+					items[offset] = { bufnr = bufnr, filename = filename, lnum = first + offset - 1, text = line }
+				end
+				vim.fn.setqflist(items, "a")
+				pcall(vim.cmd, "Trouble refresh")
+			end,
+			mode = "v",
+			desc = "Add selected lines to quickfix"
 		},
 
 
 		{
 			"<leader>qc",
-			function() vim.fn.setqflist({}, "r") end,
+			function()
+				vim.fn.setqflist({}, "r")
+				pcall(vim.cmd, "Trouble refresh")
+			end,
 			desc = "Clear quickfix"
 		}
 	},

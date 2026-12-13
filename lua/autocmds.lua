@@ -2,6 +2,25 @@ local function augroup(name)
   return vim.api.nvim_create_augroup(name, { clear = true })
 end
 
+-- delete qf entry with dd
+vim.api.nvim_create_autocmd("FileType", {
+  group = augroup("QuickfixDeleteEntry"),
+  pattern = "qf",
+  callback = function(event)
+    vim.keymap.set("n", "dd", function()
+      local info = vim.fn.getqflist({ id = 0, idx = 0, items = 0, title = 0 })
+      local index = info.idx
+      if index < 1 or index > #info.items then
+        return
+      end
+
+      table.remove(info.items, index)
+      vim.fn.setqflist({}, "r", { id = info.id, items = info.items, title = info.title })
+      pcall(vim.cmd, "Trouble refresh")
+    end, { buffer = event.buf, desc = "Delete quickfix entry" })
+  end,
+})
+
 -- resize splits if window got resized
 vim.api.nvim_create_autocmd("VimResized", {
   pattern = "*",

@@ -28,31 +28,33 @@ vim.schedule(function() vim.o.clipboard = 'unnamedplus' end)
 if vim.fn.has("wsl") == 1 then
 	-- Makes wsl nvim start up faster by not searching for clipboard provider
 	-- Also see https://neovim.io/doc/user/provider.html#clipboard-wsl
-	vim.g.clipboard = {
-		name = "win32yank",
-		copy = {
-			["+"] = "win32yank.exe -i --crlf",
-			["*"] = "win32yank.exe -i --crlf",
-		},
-		paste = {
-			["+"] = "win32yank.exe -o --lf",
-			["*"] = "win32yank.exe -o --lf",
-		},
-		cache_enabled = true,
-	}
-
 	-- vim.g.clipboard = {
-	-- 	name = "WslClipboard",
+	-- 	name = "win32yank",
 	-- 	copy = {
-	-- 		["+"] = "clip.exe",
-	-- 		["*"] = "clip.exe",
+	-- 		["+"] = "win32yank.exe -i --crlf",
+	-- 		["*"] = "win32yank.exe -i --crlf",
 	-- 	},
 	-- 	paste = {
-	-- 		["+"] = 'pwsh.exe -c [Console]::Out.Write($(Get-Clipboard -Raw).tostring().replace("`r", ""))',
-	-- 		["*"] = 'pwsh.exe -c [Console]::Out.Write($(Get-Clipboard -Raw).tostring().replace("`r", ""))',
+	-- 		["+"] = "win32yank.exe -o --lf",
+	-- 		["*"] = "win32yank.exe -o --lf",
 	-- 	},
-	-- 	cache_enabled = 0,
+	-- 	cache_enabled = true,
 	-- }
+
+	vim.g.clipboard = {
+		name = "WSLClipboard",
+		copy = {
+			["+"] = "clip.exe",
+			["*"] = "clip.exe",
+		},
+		paste = {
+			["+"] =
+			'powershell.exe -NoProfile -Command [Console]::Out.Write($(Get-Clipboard -Raw).tostring().replace("`r", ""))',
+			["*"] =
+			'powershell.exe -NoProfile -Command [Console]::Out.Write($(Get-Clipboard -Raw).tostring().replace("`r", ""))',
+		},
+		cache_enabled = 0,
+	}
 elseif vim.fn.has("win32") == 1 then
 	-- Set shell
 	local powershell_options = {

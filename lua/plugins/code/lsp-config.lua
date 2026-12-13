@@ -93,6 +93,7 @@ return {
 				},
 			})
 
+			vim.lsp.enable("gleam")
 
 			-- require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 

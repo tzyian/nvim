@@ -23,45 +23,70 @@ return { -- Autoformat
 		local conform = require("conform")
 		local gitsigns = require("gitsigns")
 
-		-- source: https://github.com/stevearc/conform.nvim/issues/92
-		local global_format = { "lua" }
+		local function is_untracked(bufnr)
+			local path = vim.api.nvim_buf_get_name(bufnr)
+			local result = vim.fn.systemlist({ "git", "status", "--porcelain", "--", path })
+			return result[1] and result[1]:sub(1, 2) == "??"
+		end
+
 		local function format_git_hunks(bufnr)
-			if vim.tbl_contains(global_format, vim.bo.filetype) then
-				conform.format({ lsp_fallback = true, timeout_ms = 500 })
+			if is_untracked(bufnr) then
+				conform.format({ bufnr = bufnr, lsp_format = "fallback", timeout_ms = 500 })
 				return
 			end
+
 			local hunks = gitsigns.get_hunks(bufnr)
-			if not hunks then
-				local status = vim.b[bufnr].gitsigns_status_dict
-				if not status or status.added ~= nil then
-					return
-				end
-				hunks = {
-					{
-						type = "untracked",
-						added = { start = 0, count = vim.api.nvim_buf_line_count(bufnr) },
-					},
-				}
+			if not hunks or #hunks == 0 then
+				return
 			end
 
-			-- Format bottom-up so a formatter changing line counts cannot shift later ranges.
-			for i = #hunks, 1, -1 do
-				local hunk = hunks[i]
-				if hunk.type ~= "delete" then
-					local start = math.max(1, hunk.added.start)
-					local last = start + hunk.added.count
-					local last_line = vim.api.nvim_buf_get_lines(bufnr, last - 2, last - 1, false)[1] or ""
-					conform.format({
-						bufnr = bufnr,
-						async = false,
-						lsp_format = "fallback",
-						timeout_ms = 500,
-						range = {
-							start = { start, 0 },
-							["end"] = { last - 1, #last_line },
-						},
-					})
+			local range_formatters = {}
+			local global_formatters = {}
+			for _, formatter in ipairs(conform.list_formatters_to_run(bufnr)) do
+				local config = conform.get_formatter_config(formatter.name, bufnr)
+				if config and config.range_args then
+					table.insert(range_formatters, formatter.name)
+				else
+					table.insert(global_formatters, formatter.name)
 				end
+			end
+
+			if #range_formatters == 0 and #global_formatters == 0 then
+				conform.format({ bufnr = bufnr, lsp_format = "fallback", timeout_ms = 500 })
+				return
+			end
+
+			if #range_formatters > 0 then
+				-- Format bottom-up so line-count changes cannot shift later ranges.
+				for i = #hunks, 1, -1 do
+					local hunk = hunks[i]
+					if hunk.type ~= "delete" and hunk.added.count > 0 then
+						local start = math.max(1, hunk.added.start)
+						local last = start + hunk.added.count
+						local last_line = vim.api.nvim_buf_get_lines(bufnr, last - 2, last - 1, false)[1] or ""
+						conform.format({
+							bufnr = bufnr,
+							formatters = range_formatters,
+							async = false,
+							lsp_format = "never",
+							timeout_ms = 500,
+							range = {
+								start = { start, 0 },
+								["end"] = { last - 1, #last_line },
+							},
+						})
+					end
+				end
+			end
+
+			if #global_formatters > 0 then
+				conform.format({
+					bufnr = bufnr,
+					formatters = global_formatters,
+					async = false,
+					lsp_format = "never",
+					timeout_ms = 500,
+				})
 			end
 		end
 
